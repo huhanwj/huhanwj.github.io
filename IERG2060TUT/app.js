@@ -233,7 +233,8 @@ function render(){
 
   $('open-signup').disabled=$('lottery-start').disabled=locked;
   if(p==='open'){renderQr();$('signup-count').textContent=String(room.entrants.length);}
-  $('close-draw').disabled=$('cancel-signup').disabled=locked;
+  $('answer-open').hidden=p!=='open'||!!room.entrants.length||!answerKey||!answerPath(number);
+  $('close-draw').disabled=$('cancel-signup').disabled=$('answer-open').disabled=locked;
   if(p==='closed'){
     const count=room.entrants.length;
     $('closed-lead').textContent=`${count} signed up`;
@@ -342,12 +343,16 @@ $('redo-lottery').onclick=handle(()=>exclusive(async()=>{
   current=null;store(CURRENT,null);
   await startLottery(record.question);
 }));
-// Nobody volunteered: show the answer for 30 s, then move to the next question.
-$('answer-start').onclick=handle(()=>exclusive(async()=>{
+// Nobody volunteered: the empty sign-up closes and the answer shows for 30 s,
+// then the page moves to the next question.
+$('answer-start').onclick=$('answer-open').onclick=handle(()=>exclusive(async()=>{
   const number=questionNumber(),path=answerPath(number);
   if(!path||!answerKey)throw Error('No answer for this question.');
   const url=await decryptAnswer(path);
-  if(room&&!room.open&&!room.winner&&!room.entrants.length){dismissed=room.id;store(DISMISSED,dismissed);}
+  try{
+    if(room?.open&&!room.entrants.length)await mutate('bonusClose',{room:room.id});
+    if(room&&!room.open&&!room.winner&&!room.entrants.length)await mutate('bonusReset',{room:room.id});
+  }catch(error){URL.revokeObjectURL(url);throw error;}
   answer={question:number,url,until:Date.now()+30000};
   $('answer-image').src=url;$('answer-image').alt=`Answer to question ${number}`;notice('');
 }));
