@@ -11,16 +11,18 @@ Round 1 is finished, and round 2 is entirely voluntary Bonus; the site no longer
 1. Check **Class date** and **Question**. The question number defaults to the next unused one for that date.
 2. Click **Open sign-up**. A large QR code appears. Students enter their **SID**; the server maps it to their roster No. and the phone confirms with the No. and a masked name (for example `C*** T** M**`). The instructor page lists volunteers live, marked *first time* or *presented before*. **Add by roster No.** covers anyone whose phone fails; × removes an entry.
 3. Click **Close & draw a volunteer**. The server draws one volunteer, choosing among those who have **not presented in round 2** whenever there are any, and otherwise among all volunteers. The result is saved before it is shown, and retrying returns the same student.
-4. If nobody volunteered, click **Lottery (no volunteers)**. It previews a random student who has not presented in round 2. **Not here · draw again** skips that student for this question only; they keep their priority. **Confirm** saves the lottery result. Once every remaining student who has not presented is skipped, the lottery falls back to everyone else.
+4. If nobody volunteered, click **Lottery**, or **Answer · 30 s** to show the TA answer for 30 seconds (**+30 s** extends it) and move on to the next question. **Lottery** previews a random student who has not presented in round 2. **Not here · draw again** skips that student for this question only; they keep their priority. **Confirm** saves the lottery result. Once every remaining student who has not presented is skipped, the lottery falls back to everyone else.
 5. **Next question** moves on. To give the same question to someone else, use **Another volunteer** (draws again from the same sign-up, skipping anyone already drawn) or **Lottery**. Every student who presents keeps their record.
 
 **Question set** shows the question being asked next to the QR code and the selected student. Question sets live in `questions/`; each question is one image cropped from the student (question-only) PDF by `tools/question_images.py`, for example:
 
 ```
-python3 tools/question_images.py ~/Documents/lec_prepare/tutorial7/Tutorial_7_Questions.pdf questions/tutorial7 "Tutorial 7"
+python3 tools/question_images.py ~/Documents/lec_prepare/tutorial8/Tutorial_8_Questions.pdf questions/tutorial8 "Tutorial 8" ~/Documents/lec_prepare/tutorial8/Tutorial_8_TAVersion.pdf
 ```
 
-Never add the TA version. The repository is public; only question handouts belong here.
+The repository is public, so never add the TA version itself. The optional fourth argument cuts each "Answer:" block from the TA PDF and stores it only encrypted (`a<N>.bin`), with the key in `~/.config/ierg2060/answer-key`. The same key is the backend's `ANSWER_KEY` Script Property, which is sent only to signed-in staff.
+
+**End class** (top right of the stage) closes and clears any sign-up and starts the page afresh. This also happens by itself at 7 pm Hong Kong time, and the backend refuses sign-ups to a room after 7 pm (rooms opened after 7 pm, for tests, last until midnight).
 
 ### Tutorial groups
 

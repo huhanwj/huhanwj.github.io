@@ -289,7 +289,8 @@ function rpc(action, payload, sessionToken) {
   if (session.groups !== '*' && !(TEST_CONTEXT_ ? session.groups.length : session.groups.includes(GROUP_))) throw Error('This Google account cannot open this tutorial group.');
   const email = session.email;
   if (Object.prototype.hasOwnProperty.call(payload, 'adminKey') || Object.prototype.hasOwnProperty.call(payload, 'email')) throw Error('Account credentials must not be supplied in a cloud request.');
-  if (action === 'auth') return {ok:true,email:email,environment:TEST_CONTEXT_ ? 'test' : 'production',group:GROUP_,groups:TEST_CONTEXT_ ? [] : groupList_(session.groups)};
+  // The answer images on the public site are encrypted; signed-in staff get the key.
+  if (action === 'auth') return {ok:true,email:email,environment:TEST_CONTEXT_ ? 'test' : 'production',group:GROUP_,groups:TEST_CONTEXT_ ? [] : groupList_(session.groups),answerKey:PropertiesService.getScriptProperties().getProperty('ANSWER_KEY')};
   if (action === 'names') return locked_(function () {return Object.assign({roster:roster_()}, ownerMetadata_(read_()));});
   if (action === 'load') {
     return locked_(function () {
@@ -356,7 +357,7 @@ function rpc(action, payload, sessionToken) {
       if (!document.state) throw Error('Initialize cloud progress first.');
       if (document.room && (document.room.open || (!document.room.winner && document.room.entrants.length))) throw Error('Close and finish or reset the current Bonus round first.');
       const absent = numbers_(payload.absent, new Set(document.state.students.map(p => p.no)), true);
-      document.room = {id:Utilities.getUuid(),open:true,entrants:[],winner:null,absent:absent,drawnAt:null};
+      document.room = {id:Utilities.getUuid(),open:true,entrants:[],winner:null,absent:absent,drawnAt:null,endsAt:classEnd_(Date.now())};
       roomReceipt = document.room;
     } else if (action === 'round2Lottery') {
       // Fallback when nobody volunteers: the browser previews a student (and can
@@ -658,7 +659,13 @@ function syncBonus_(document, properties) {
   const changed = {};
   Object.keys(next).forEach(key => {if (values[key] !== next[key]) changed[key]=next[key];});
   if (Object.keys(changed).length) properties.setProperties(changed);
-  properties.setProperty(BONUS_META_, JSON.stringify(room ? {id:room.id,open:room.open,drawn:!!room.winner} : null));
+  properties.setProperty(BONUS_META_, JSON.stringify(room ? {id:room.id,open:room.open,drawn:!!room.winner,endsAt:room.endsAt || null} : null));
+}
+// A class ends at 7 pm Hong Kong time. A sign-up opened after 7 pm (a test)
+// ends at midnight, so nothing stays open into the next class.
+function classEnd_(time) {
+  const day = 86400000, offset = 8 * 3600000, local = time + offset, start = local - local % day, seven = start + 19 * 3600000;
+  return (local < seven ? seven : start + day) - offset;
 }
 function join_(student, room) {
   // Normally one read and at most one write under the lock, so each queued
@@ -674,7 +681,7 @@ function join_(student, room) {
   const receipt = {status:'joined',no:student.no,name:student.name};
   // Recover accepted receipts after closure or a lost response, without a write.
   if (value === '1') return receipt;
-  if (!meta.open || meta.drawn) throw Error('Bonus registration is closed.');
+  if (!meta.open || meta.drawn || (meta.endsAt && Date.now() >= meta.endsAt)) throw Error('Bonus registration is closed.');
   if (value !== '0') throw Error('This roster No. cannot join. Check with the instructor.');
   properties.setProperty(key, '1');
   return receipt;
