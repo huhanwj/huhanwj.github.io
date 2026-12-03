@@ -22,7 +22,7 @@ python3 tools/question_images.py ~/Documents/lec_prepare/tutorial8/Tutorial_8_Qu
 
 The repository is public, so never add the TA version itself. The optional fourth argument cuts each "Answer:" block from the TA PDF and stores it only encrypted (`a<N>.bin`), with the key in `~/.config/ierg2060/answer-key`. The same key is the backend's `ANSWER_KEY` Script Property, which is sent only to signed-in staff.
 
-**End class** (top right of the stage) closes and clears any sign-up and starts the page afresh. This also happens by itself at 7 pm Hong Kong time, and the backend refuses sign-ups to a room after 7 pm (rooms opened after 7 pm, for tests, last until midnight).
+**End class** (top right of the stage) closes and clears any sign-up and starts the page afresh. Nothing ends by itself; click it after each class.
 
 ### Tutorial groups
 

@@ -6,7 +6,7 @@ import {cloudDefaults, groupId, groupChoices, groupChosen, googleClientId, testM
 // Round 2 is voluntary Bonus: volunteers sign up by SID, the server draws one
 // (preferring students who have not presented in round 2), and a lottery among
 // those students covers questions nobody volunteers for. No attendance is taken.
-const [PENDING,CURRENT,CLASS_DATE,DISMISSED,QUESTION_SET,TAB_LOCK,CLASS_UNTIL]=['ierg2060-t3-r2-pending','ierg2060-t3-r2-current','ierg2060-t3-class-date','ierg2060-t3-r2-dismissed','ierg2060-question-set','ierg2060-t3-v1','ierg2060-t3-class-until'].map(browserStateKey);
+const [PENDING,CURRENT,CLASS_DATE,DISMISSED,QUESTION_SET,TAB_LOCK]=['ierg2060-t3-r2-pending','ierg2060-t3-r2-current','ierg2060-t3-class-date','ierg2060-t3-r2-dismissed','ierg2060-question-set','ierg2060-t3-v1'].map(browserStateKey);
 const $=id=>document.getElementById(id);
 $('test-badge').hidden=!testMode;
 $('mode-switch').textContent=testMode?'Switch to Live':'Switch to Test';
@@ -21,10 +21,8 @@ showGroup(groupChoices.find(choice=>choice.id===groupId)?.label||groupId);
 let cloud=null,connected=false,connecting=false,signingIn=false,busy=false,writable=false,revealing=false;
 let state=null,revision=-1,room=null,pending=null,current=null,preview=null,questionText=null,pollTimer=null,polling=false,recordsWarning='';
 let sessionDate=today(),dismissed=null,shownCard='',questionSets=[],questionSet='';
-let answer=null,answerKey=null,classUntil=0,autoEndAfter=0;
+let answer=null,answerKey=null;
 
-// A class ends at 7 pm Hong Kong time; a page opened after 7 pm (a test) ends at midnight.
-function classEnd(time){const day=864e5,offset=288e5,local=time+offset,start=local-local%day,seven=start+684e5;return (local<seven?seven:start+day)-offset;}
 function today(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Hong_Kong',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());return ['year','month','day'].map(key=>parts.find(p=>p.type===key).value).join('-');}
 function load(key){try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}}
 function store(key,value){try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(value));}catch{/* The server keeps every confirmed record. */}}
@@ -358,8 +356,7 @@ function finishAnswer(){const next=answer.question+1;stopAnswer();questionText=S
 $('answer-more').onclick=handle(()=>{if(answer)answer.until+=30000;});
 $('answer-done').onclick=handle(()=>{if(answer)finishAnswer();});
 
-// Ending a class closes and clears its sign-up and starts the page afresh.
-// It happens at 7 pm by itself, or with the End class button.
+// End class closes and clears its sign-up and starts the page afresh.
 async function endClass(){
   preview=null;stopAnswer();
   try{
@@ -373,19 +370,12 @@ async function endClass(){
   }
   current=null;store(CURRENT,null);questionText=null;dismissed=null;store(DISMISSED,null);
   sessionDate=today();store(CLASS_DATE,null);
-  classUntil=classEnd(Date.now());store(CLASS_UNTIL,classUntil);
 }
 $('end-class').onclick=handle(async()=>{
   if(!confirm('End this class? An open sign-up closes and undrawn volunteers are discarded.'))return;
   await exclusive(endClass);notice('Class ended.');
 });
-setInterval(()=>{
-  if(answer){if(Date.now()>=answer.until)finishAnswer();render();}
-  const stale=Date.now()>=classUntil||(room&&!(room.endsAt>Date.now()));
-  if(stale&&connected&&state&&!busy&&!connecting&&!pending&&Date.now()>=autoEndAfter){
-    exclusive(endClass).then(()=>notice('Class ended (7 pm).'),error=>{autoEndAfter=Date.now()+60000;notice(error.message,true);});
-  }
-},1000);
+setInterval(()=>{if(answer){if(Date.now()>=answer.until)finishAnswer();render();}},1000);
 $('next-question').onclick=handle(()=>{current=null;store(CURRENT,null);questionText=null;notice('');});
 $('question').oninput=()=>{questionText=$('question').value;render();};
 $('question-set').onchange=()=>{questionSet=$('question-set').value;store(QUESTION_SET,{id:questionSet,week:isoWeek()});render();};
@@ -480,17 +470,9 @@ $('sign-in-cancel').onclick=()=>cancelSignIn();
 async function activate(){
   writable=true;
   const saved=load(PENDING);if(saved&&typeof saved.action==='string'&&saved.payload&&typeof saved.payload.requestId==='string')pending=saved;
-  // The page keeps an earlier class's date and result only until that class ended.
-  const until=load(CLASS_UNTIL);
-  if(Number.isFinite(until)&&until>Date.now()){
-    classUntil=until;
-    const date=load(CLASS_DATE);if(validDate(date))sessionDate=date;
-    const savedDismissed=load(DISMISSED);if(typeof savedDismissed==='string')dismissed=savedDismissed;
-    const savedCurrent=load(CURRENT);if(typeof savedCurrent?.round==='string')current=savedCurrent;
-  }else{
-    classUntil=classEnd(Date.now());store(CLASS_UNTIL,classUntil);
-    store(CLASS_DATE,null);store(DISMISSED,null);store(CURRENT,null);
-  }
+  const date=load(CLASS_DATE);if(validDate(date))sessionDate=date;
+  const savedDismissed=load(DISMISSED);if(typeof savedDismissed==='string')dismissed=savedDismissed;
+  const savedCurrent=load(CURRENT);if(typeof savedCurrent?.round==='string')current=savedCurrent;
   const session=readSession();
   if(session&&!ensureAllowedGroup(session))return;
   if(googleClientId&&!session)renderGoogleButton($('google-button'),googleClientId,googleCredential).catch(error=>notice(error.message,true));

@@ -357,7 +357,7 @@ function rpc(action, payload, sessionToken) {
       if (!document.state) throw Error('Initialize cloud progress first.');
       if (document.room && (document.room.open || (!document.room.winner && document.room.entrants.length))) throw Error('Close and finish or reset the current Bonus round first.');
       const absent = numbers_(payload.absent, new Set(document.state.students.map(p => p.no)), true);
-      document.room = {id:Utilities.getUuid(),open:true,entrants:[],winner:null,absent:absent,drawnAt:null,endsAt:classEnd_(Date.now())};
+      document.room = {id:Utilities.getUuid(),open:true,entrants:[],winner:null,absent:absent,drawnAt:null};
       roomReceipt = document.room;
     } else if (action === 'round2Lottery') {
       // Fallback when nobody volunteers: the browser previews a student (and can
@@ -659,13 +659,7 @@ function syncBonus_(document, properties) {
   const changed = {};
   Object.keys(next).forEach(key => {if (values[key] !== next[key]) changed[key]=next[key];});
   if (Object.keys(changed).length) properties.setProperties(changed);
-  properties.setProperty(BONUS_META_, JSON.stringify(room ? {id:room.id,open:room.open,drawn:!!room.winner,endsAt:room.endsAt || null} : null));
-}
-// A class ends at 7 pm Hong Kong time. A sign-up opened after 7 pm (a test)
-// ends at midnight, so nothing stays open into the next class.
-function classEnd_(time) {
-  const day = 86400000, offset = 8 * 3600000, local = time + offset, start = local - local % day, seven = start + 19 * 3600000;
-  return (local < seven ? seven : start + day) - offset;
+  properties.setProperty(BONUS_META_, JSON.stringify(room ? {id:room.id,open:room.open,drawn:!!room.winner} : null));
 }
 function join_(student, room) {
   // Normally one read and at most one write under the lock, so each queued
@@ -681,7 +675,7 @@ function join_(student, room) {
   const receipt = {status:'joined',no:student.no,name:student.name};
   // Recover accepted receipts after closure or a lost response, without a write.
   if (value === '1') return receipt;
-  if (!meta.open || meta.drawn || (meta.endsAt && Date.now() >= meta.endsAt)) throw Error('Bonus registration is closed.');
+  if (!meta.open || meta.drawn) throw Error('Bonus registration is closed.');
   if (value !== '0') throw Error('This roster No. cannot join. Check with the instructor.');
   properties.setProperty(key, '1');
   return receipt;
