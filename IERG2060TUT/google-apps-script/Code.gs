@@ -230,6 +230,24 @@ function setup_() {
   return Object.assign(ownerMetadata_(document), reportsWarning ? {reportsWarning:reportsWarning} : {});
 }
 
+// Student sign-up posts here directly with fetch: no Google iframe and no
+// Google cookies, so a phone signed in to several Google accounts still works.
+function doPost(e) {
+  let reply;
+  try {
+    let request;
+    try {request = JSON.parse(e.postData.contents);} catch (error) {throw Error('Invalid registration request.');}
+    if (!request || typeof request !== 'object' || !['bonusJoin','bonusInfo'].includes(request.action) || !request.payload || typeof request.payload !== 'object' || Array.isArray(request.payload)) throw Error('Invalid registration request.');
+    const run = function () {return publicRpc_(request.action, request.payload);};
+    const group = typeof request.group === 'string' ? request.group : 't3';
+    const result = TEST_DEPLOYMENT_ONLY_ || request.test === true ? testContext_(run) : group === 't3' ? run() : groupContext_(group, run);
+    reply = {ok:true,result:result};
+  } catch (error) {
+    reply = {ok:false,error:String(error && error.message || error)};
+  }
+  return ContentService.createTextOutput(JSON.stringify(reply)).setMimeType(ContentService.MimeType.JSON);
+}
+
 function doGet(e) {
   if (e && e.parameter && Object.prototype.hasOwnProperty.call(e.parameter, 'login')) {
     authenticate_();
@@ -500,7 +518,11 @@ function publicRpc_(action, payload) {
       'SID sign-up is not set up. Ask the instructor to add you.',
       'The cloud service is busy. Retry the same request.'
     ];
-    if (error && expected.includes(error.message)) throw Error(error.message);
+    if (error && expected.includes(error.message)) {
+      // Shows next to the failed run in the Apps Script Executions page.
+      console.warn(action + ' rejected: ' + error.message);
+      throw Error(error.message);
+    }
     console.error('Public registration failed: ' + (error && error.stack || String(error)));
     throw Error('Registration service unavailable. Retry or check with the instructor.');
   }

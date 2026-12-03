@@ -97,19 +97,27 @@ async function loadQuestionSets(){
     questionSets=Array.isArray(sets)?sets.filter(s=>typeof s?.id==='string'&&typeof s.title==='string'&&Array.isArray(s.questions)):[];
   }catch{questionSets=[];}
   $('question-set').replaceChildren(new Option('None',''),...questionSets.map(s=>new Option(s.title,s.id)));
-  const saved=load(QUESTION_SET);
-  questionSet=questionSets.some(s=>s.id===saved)?saved:'';
+  // A choice made this week wins; a new tutorial's set replaces older picks.
+  const saved=load(QUESTION_SET),newest=questionSets.at(-1)?.id??'';
+  questionSet=saved&&saved.week===isoWeek()&&(saved.id===''||questionSets.some(s=>s.id===saved.id))?saved.id:newest;
   $('question-set').value=questionSet;
   render();
 }
+function isoWeek(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+3-(d.getDay()+6)%7);const w1=new Date(d.getFullYear(),0,4);return `${d.getFullYear()}-${1+Math.round(((d-w1)/864e5-3+(w1.getDay()+6)%7)/7)}`;}
 function questionImage(number){
   const entry=questionSets.find(s=>s.id===questionSet)?.questions.find(q=>q.number===number);
   return entry&&/^[\w-]+\/[\w-]+\.png$/.test(entry.image)?`questions/${entry.image}`:null;
 }
 
 // ---- Polling: lock-free journal reads while sign-up is open ----
+// A page left open on a sign-up pauses after 15 quiet minutes; any click or
+// returning to the tab resumes it.
+let liveKey='',liveChangedAt=Date.now();
+function wakePoll(){liveChangedAt=Date.now();poll();}
 function schedulePoll(){
-  if(!(connected&&room?.open&&!document.hidden)){clearTimeout(pollTimer);pollTimer=null;return;}
+  const key=room?.open?`${room.id}:${room.entrants.join(',')}`:'';
+  if(key!==liveKey){liveKey=key;liveChangedAt=Date.now();}
+  if(!(connected&&room?.open&&!document.hidden)||Date.now()-liveChangedAt>900000){clearTimeout(pollTimer);pollTimer=null;return;}
   if(!pollTimer)pollTimer=setTimeout(()=>{pollTimer=null;poll();},2000);
 }
 async function poll(){
@@ -122,7 +130,8 @@ async function poll(){
   }catch{/* The next poll retries; registrations are stored on the server. */}
   finally{polling=false;render();schedulePoll();}
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakePoll();});
+document.addEventListener('pointerdown',()=>{if(!pollTimer&&!polling)wakePoll();});
 
 // ---- Rendering ----
 function renderQr(){
@@ -183,7 +192,7 @@ function render(){
   $('connect-main').disabled=busy||connecting||!writable;
   $('connect-main').textContent=signingIn?'Waiting for Google…':connecting?'Connecting…':readSession()?'Reconnect':'Sign in with Google';
   $('sign-in-cancel').hidden=!signingIn;
-  $('connection-status').textContent=signingIn?'Complete sign-in in the Google window and click Continue. This page connects automatically.':connecting?'Loading class records…':'Sign in to load this class.';
+  $('connection-status').textContent=signingIn?'Waiting for the Google window…':connecting?'Loading…':'';
   $('cloud-form').querySelector('button').disabled=busy||connecting||!writable;
   $('cloud-refresh').hidden=$('records-refresh').hidden=!connected;
   $('cloud-refresh').disabled=$('records-refresh').disabled=locked;
@@ -208,7 +217,7 @@ function render(){
   $('close-draw').disabled=$('cancel-signup').disabled=locked;
   if(p==='closed'){
     const count=room.entrants.length;
-    $('closed-lead').textContent=count?`${count} volunteer${count===1?'':'s'} signed up.`:'Nobody volunteered. Run the lottery among students who have not presented.';
+    $('closed-lead').textContent=`${count} signed up`;
     $('draw-volunteer').hidden=!count;$('lottery-fallback').hidden=!!count;
     $('draw-volunteer').disabled=$('lottery-fallback').disabled=$('reopen-signup').disabled=locked;
   }
@@ -224,12 +233,12 @@ function render(){
     if(preview){
       renderCard(no,'LOTTERY');
       $('result-source').textContent=`Question ${preview.question} · Lottery preview`;
-      $('result-detail').textContent=revealing?'':`${presented.has(no)?'Has presented in round 2 before.':'First round 2 presentation.'} Confirm if the student is here.${preview.skipped.length?` Skipped: ${preview.skipped.join(', ')}.`:''}`;
+      $('result-detail').textContent=revealing?'':`${presented.has(no)?'Presented before':'First time'}${preview.skipped.length?` · skipped ${preview.skipped.join(', ')}`:''}`;
     }else{
       const index=state.bonus.indexOf(record),before=state.bonus.slice(0,index).some(b=>b.stage===2&&b.no===no)||state.r2Source.includes(no);
       renderCard(no,record.source==='volunteer'?'VOLUNTEER':'LOTTERY');
       $('result-source').textContent=`Question ${record.question} · ${record.source==='volunteer'?`Volunteer · drawn from ${record.entrants.length}`:'Lottery'}`;
-      $('result-detail').textContent=before?'Has presented in round 2 before.':'First round 2 presentation.';
+      $('result-detail').textContent=before?'Presented before':'First time';
       const left=room&&record.source==='volunteer'&&record.round.startsWith(room.id)?room.entrants.filter(n=>!(room.drawn||[room.winner?.no]).includes(n)).length:0;
       $('redraw-volunteer').hidden=!left;
       $('redraw-volunteer').textContent=`Another volunteer (${left} left)`;
@@ -314,7 +323,7 @@ $('redo-lottery').onclick=handle(()=>exclusive(async()=>{
 }));
 $('next-question').onclick=handle(()=>{current=null;store(CURRENT,null);questionText=null;notice('');});
 $('question').oninput=()=>{questionText=$('question').value;render();};
-$('question-set').onchange=()=>{questionSet=$('question-set').value;store(QUESTION_SET,questionSet||null);render();};
+$('question-set').onchange=()=>{questionSet=$('question-set').value;store(QUESTION_SET,{id:questionSet,week:isoWeek()});render();};
 $('session-date').onchange=handle(()=>{
   const date=$('session-date').value;if(!validDate(date))throw Error('Choose a valid class date.');
   sessionDate=date;store(CLASS_DATE,date);questionText=null;

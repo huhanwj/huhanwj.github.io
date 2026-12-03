@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; frame-src https://script.google.com https://*.googleusercontent.com https://accounts.google.com; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
   <meta name="robots" content="noindex, nofollow">
@@ -23,20 +23,19 @@
     .note{font-size:13px;color:var(--muted);margin-top:16px}footer{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
     [hidden]{display:none!important}
   </style>
-  <script type="module" src="cloud-join.js?v=14"></script>
+  <script type="module" src="cloud-join.js?v=15"></script>
 </head>
 <body>
   <main>
     <p class="eyebrow">IERG2060 · Round 2 Bonus</p>
     <p id="test-banner" class="status" hidden><strong>TEST · 35 fictional students</strong><br>Registration is saved only in the test dataset.</p>
-    <h1>Volunteer for this question</h1>
-    <p>Enter your <strong>SID</strong> to volunteer. Students who have not presented in round 2 are drawn first.</p>
+    <h1>Volunteer</h1>
     <form id="join-form">
       <label for="sid">Your SID</label>
       <input id="sid" name="sid" type="text" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="e.g. 1155123456" required>
       <button id="join-button" type="submit">Volunteer</button>
     </form>
-    <p id="status" class="status" role="status" aria-live="polite">Enter your SID to volunteer.</p>
+    <p id="status" class="status" role="status" aria-live="polite" hidden></p>
     <button id="retry-button" class="retry" type="button" hidden>Retry connection</button>
     <p class="note">Keep this page open until you see your roster No. and name. If many classmates sign up at once, confirmation can take a few seconds. If it cannot connect, ask your instructor to add you.</p>
     <footer>Use your own SID. The server checks it against the class list and keeps only your roster No.</footer>

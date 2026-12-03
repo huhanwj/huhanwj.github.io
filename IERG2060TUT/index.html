@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data:; font-src 'self'; frame-src 'self' https://script.google.com https://*.googleusercontent.com https://accounts.google.com; connect-src 'self' https://accounts.google.com/gsi/; base-uri 'none'; form-action 'none'; object-src 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#f5f6fa">
-<title>IERG2060 · Round 2 Bonus</title><link rel="stylesheet" href="style.css?v=17"><script defer src="vendor/qrcode.js"></script><script type="module" src="app.js?v=30"></script>
+<title>IERG2060 · Round 2 Bonus</title><link rel="stylesheet" href="style.css?v=17"><script defer src="vendor/qrcode.js"></script><script type="module" src="app.js?v=31"></script>
 </head><body>
 <header class="topbar">
 <div class="brand"><a class="brand-course" href="./" title="All tutorial groups">IERG2060</a><span id="brand-group" class="brand-group">Tutorial 3</span><span class="brand-round">Round 2 Bonus</span><span id="test-badge" class="badge warn" hidden>TEST</span><select id="group-switch" class="group-switch" aria-label="Tutorial group" hidden></select></div>
@@ -11,17 +11,15 @@
 <div class="layout">
 <main class="stage-column">
 <section id="group-picker" class="card picker" aria-labelledby="picker-heading" hidden>
-<h1 id="picker-heading">Choose your tutorial group</h1>
-<p class="muted">Then sign in with the Google account registered for that group.</p>
+<h1 id="picker-heading">Tutorial groups</h1>
 <nav id="group-list" class="group-list" aria-label="Tutorial groups"></nav>
 </section>
 <p id="notice" class="notice" role="status" hidden></p>
 <div id="pending-panel" class="notice error" hidden><span id="pending-text"></span><button id="pending-retry" class="button small">Retry the same request</button></div>
 <section id="connection-panel" class="card" aria-labelledby="connection-heading" hidden>
-<h1 id="connection-heading">Sign in to open this class</h1>
-<p>Use the Google account your tutorial group is registered with.</p>
+<h1 id="connection-heading">Sign in</h1>
 <div class="actions"><div id="google-button"></div><button id="connect-main" class="button primary" type="button">Sign in with Google</button><button id="sign-in-cancel" class="button" type="button" hidden>Cancel sign-in</button></div>
-<p id="connection-status" class="muted" role="status">Sign in to load this class.</p>
+<p id="connection-status" class="muted" role="status"></p>
 </section>
 
 <section id="stage" class="card stage" aria-label="Round 2 Bonus" hidden>
@@ -32,10 +30,8 @@
 <span id="r2-progress" class="pill-stat"></span>
 </div>
 <div id="phase-idle" class="phase" hidden>
-<p class="eyebrow">Next question</p>
-<h2 class="phase-title">Who will present <span class="question-ref"></span>?</h2>
-<p class="muted">Volunteers first. Students who have not presented in round 2 are drawn before anyone else.</p>
-<div class="actions"><button id="open-signup" class="button primary large">Open volunteer sign-up</button><button id="lottery-start" class="button large">Lottery (no volunteers)</button></div>
+<h2 class="phase-title"><span class="question-ref"></span></h2>
+<div class="actions"><button id="open-signup" class="button primary large">Open sign-up</button><button id="lottery-start" class="button large">Lottery</button></div>
 <div class="question-slot"></div>
 </div>
 
@@ -43,8 +39,8 @@
 <div class="signup">
 <div class="qr-card"><div id="signup-qr" class="qr" aria-label="Student sign-up QR code"></div><p class="qr-caption">Scan · enter your SID</p><a id="signup-link" class="link small" target="_blank" rel="noopener">Open sign-up page ↗</a></div>
 <div class="signup-side">
-<div class="signup-head"><div><p class="eyebrow">Volunteer sign-up open · <span class="question-ref"></span></p><p class="big-count"><strong id="signup-count">0</strong><span>signed up</span></p></div>
-<div class="actions"><button id="close-draw" class="button primary large">Close &amp; draw a volunteer</button><button id="cancel-signup" class="button">Cancel sign-up</button></div></div>
+<div class="signup-head"><div><p class="eyebrow">Sign-up open · <span class="question-ref"></span></p><p class="big-count"><strong id="signup-count">0</strong><span>signed up</span></p></div>
+<div class="actions"><button id="close-draw" class="button primary large">Close &amp; draw</button><button id="cancel-signup" class="button">Cancel sign-up</button></div></div>
 <div class="question-slot"></div>
 </div>
 </div>

@@ -1,4 +1,4 @@
-import {createCloudClient} from './cloud.js?v=11';
+import {cloudEndpoint} from './cloud.js?v=11';
 import {cloudDefaults, groupId, testMode, browserStateKey} from './cloud-config.js?v=11';
 
 document.getElementById('test-banner').hidden = !testMode;
@@ -15,9 +15,9 @@ const params = new URLSearchParams(location.hash.slice(1));
   const retry = document.getElementById('retry-button');
   const status = document.getElementById('status');
   // Registration links cannot select a different Apps Script deployment.
-  const endpoint = cloudDefaults.student;
+  const endpoint = cloudEndpoint(cloudDefaults.student);
   const room = params.get('room');
-  let client = null;
+  let inflight = null;
   let busy = false;
   let closed = false;
   let accepted = null;
@@ -25,7 +25,6 @@ const params = new URLSearchParams(location.hash.slice(1));
   let suspended = false;
   let run = 0;
   let retryWait = null;
-  let reconnect = false;
   // The server queues signups for up to 20 s, so busy replies should be rare.
   const maxAttempts = 4;
   const transientMessages = new Set([
@@ -36,12 +35,12 @@ const params = new URLSearchParams(location.hash.slice(1));
   function report(event, detail={}) {
     if (harness) window.parent.postMessage({type:'ierg2060-loadtest',runId:harnessRun,clientId:harnessClient,event,...detail},location.origin);
   }
-  const show = (message, state = '') => { status.textContent = message; status.dataset.state = state; };
+  const show = (message, state = '') => { status.textContent = message; status.dataset.state = state; status.hidden = !message; };
   const parseNo = value => /^\d+$/.test(String(value).trim()) && Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : null;
   const parseSid = value => /^\d{8,12}$/.test(String(value).trim()) ? String(value).trim() : null;
   const maskSid = sid => '•'.repeat(Math.max(0, sid.length - 3)) + sid.slice(-3);
   const receipt = value => value && parseNo(value.no) !== null && typeof value.name === 'string' && value.name.length <= 200 ? {no: parseNo(value.no), name: value.name} : null;
-  const acceptedText = () => `You’re signed up: No. ${accepted.no}${accepted.name ? ` · ${accepted.name}` : ''}. If this is not you, tell your instructor. You can close this page.`;
+  const acceptedText = () => `Signed up · No. ${accepted.no}${accepted.name ? ` · ${accepted.name}` : ''}`;
   // Load-test frames know their fictional roster No.; real students do not.
   let harnessNo = null;
   function remember(value) { try { localStorage.setItem(storageKey, JSON.stringify(value)); } catch { /* The server registration remains saved. */ } }
@@ -53,14 +52,31 @@ const params = new URLSearchParams(location.hash.slice(1));
     retry.disabled = busy || suspended;
     retry.textContent = attempt ? 'Retry sign-up' : 'Retry connection';
   }
-  function connect() {
-    client?.destroy();
-    client = null;
-    client = createCloudClient(endpoint, {testMode, group: groupId});
-    if (harness) client.ready().then(() => {
-      if (!suspended) report('ready', {phase:'bridge'});
-    }).catch(error => {if (!suspended) report('error', {pending:!!attempt,message:error.message});});
-    reconnect = false;
+  // A plain POST to the web app: no Google iframe and no Google cookies, so a
+  // phone signed in to other Google accounts gets the same anonymous service.
+  async function post(action, payload) {
+    inflight?.abort();
+    const controller = inflight = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    try {
+      let response;
+      try {
+        response = await fetch(endpoint, {method:'POST', body:JSON.stringify({action, payload, group:groupId, test:testMode === true}),
+          headers:{'Content-Type':'text/plain;charset=utf-8'}, credentials:'omit', cache:'no-store', redirect:'follow', signal:controller.signal});
+      } catch {
+        throw Error('No reply from Google yet. Check your connection.');
+      }
+      if (!response.ok) throw Error(`Google replied with HTTP ${response.status}.`);
+      let reply;
+      try { reply = await response.json(); } catch { throw Error('Google sent an unreadable reply.'); }
+      if (reply?.ok === true) return reply.result;
+      const error = Error(typeof reply?.error === 'string' ? reply.error : 'Registration failed.');
+      error.serverConfirmed = true;
+      throw error;
+    } finally {
+      clearTimeout(timer);
+      if (inflight === controller) inflight = null;
+    }
   }
   function cancelWait() {
     if (!retryWait) return;
@@ -80,7 +96,7 @@ const params = new URLSearchParams(location.hash.slice(1));
     retry.hidden = !attempt;
     if (accepted !== null) show(acceptedText(), 'success');
     else if (attempt) show(`No confirmation yet for SID ${maskSid(attempt.sid)}. Retry to confirm the same sign-up.`, 'error');
-    else if (!closed) show('Enter your SID to volunteer.');
+    else if (!closed) show('');
     controls();
   }
   async function join() {
@@ -105,8 +121,8 @@ const params = new URLSearchParams(location.hash.slice(1));
       for (let number = 0; number < maxAttempts && isCurrent(); number++) {
         const rpcStartedAt = performance.now();
         try {
-          if (!client || reconnect) connect();
-          const result = await client.call('bonusJoin', payload, {onDispatch:() => report('dispatch', {no,requestId,attemptNumber:number+1,dispatchAtMs:performance.timeOrigin+performance.now()})});
+          report('dispatch', {no,requestId,attemptNumber:number+1,dispatchAtMs:performance.timeOrigin+performance.now()});
+          const result = await post('bonusJoin', payload);
           if (!isCurrent()) return;
           if (result?.status !== 'joined' || !receipt(result)) {
             const error = new Error('The service did not confirm this sign-up.');
@@ -127,7 +143,6 @@ const params = new URLSearchParams(location.hash.slice(1));
           const knownTransient = transientMessages.has(serverMessage);
           report('attempt', {no,requestId,attemptNumber:number+1,rpcMs:performance.now()-rpcStartedAt,success:false,serverBusy:error.serverConfirmed && knownTransient,message:error.message});
           const transient = !error.invalidResult && (!error.serverConfirmed || knownTransient);
-          reconnect = !error.serverConfirmed;
           if (transient && number + 1 < maxAttempts) {
             show(`No confirmation yet. Retrying the same sign-up (${number + 2}/${maxAttempts})…`);
             if (!await waitToRetry(number) || !isCurrent()) return;
@@ -175,23 +190,22 @@ const params = new URLSearchParams(location.hash.slice(1));
       else if (parseSid(stored?.pending?.sid) !== null && typeof stored.pending.requestId === 'string' && /^[a-f0-9-]{36}$/i.test(stored.pending.requestId)) attempt = {sid: parseSid(stored.pending.sid), requestId: stored.pending.requestId};
       if (attempt) input.value = attempt.sid;
     } catch { /* A local receipt is optional; the server deduplicates repeated sign-ups. */ }
-    // Warm the bridge while students type. bonusJoin performs round validation.
-    if (accepted === null) connect();
     restoredStatus();
     report('ready', {phase:'page'});
+    // There is no Google bridge to warm up any more.
+    report('ready', {phase:'bridge'});
     window.addEventListener('pagehide', () => {
       suspended = true;
       run++;
       cancelWait();
-      client?.destroy();
-      client = null;
+      inflight?.abort();
       busy = false;
     });
     window.addEventListener('pageshow', event => {
       if (!event.persisted) return;
       suspended = false;
       restoredStatus();
-      // The next submission creates a fresh bridge and keeps the saved request.
+      // The next submission resends the saved request.
     });
   } catch (error) {
     closed = true;

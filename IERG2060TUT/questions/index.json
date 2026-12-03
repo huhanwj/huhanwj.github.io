@@ -28,5 +28,47 @@
         "image": "tutorial7/q6.png"
       }
     ]
+  },
+  {
+    "id": "tutorial8",
+    "title": "Tutorial 8",
+    "questions": [
+      {
+        "number": 1,
+        "image": "tutorial8/q1.png"
+      },
+      {
+        "number": 2,
+        "image": "tutorial8/q2.png"
+      },
+      {
+        "number": 3,
+        "image": "tutorial8/q3.png"
+      },
+      {
+        "number": 4,
+        "image": "tutorial8/q4.png"
+      },
+      {
+        "number": 5,
+        "image": "tutorial8/q5.png"
+      },
+      {
+        "number": 6,
+        "image": "tutorial8/q6.png"
+      },
+      {
+        "number": 7,
+        "image": "tutorial8/q7.png"
+      },
+      {
+        "number": 8,
+        "image": "tutorial8/q8.png"
+      },
+      {
+        "number": 9,
+        "image": "tutorial8/q9.png"
+      }
+    ]
   }
 ]
